@@ -61,7 +61,7 @@ li.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--best) 14%,transp
 #arm{position:absolute;left:50%;top:10px;bottom:50%;width:4px;margin-left:-2px;background:var(--best);border-radius:2px;transform-origin:50% 100%}
 .kaaba{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:26px;line-height:1}
 .ptr{position:absolute;left:50%;top:0;margin-left:-9px;border:9px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
-#qmsg{min-height:1.5em;font-weight:600;margin:10px 0}
+#qmsg{min-height:1.5em;font-weight:600;margin:10px 0 0}#qturn{min-height:1.5em;margin:0 0 10px}
 @media(prefers-reduced-motion:no-preference){#dial{transition:transform .15s linear}}
 form{display:grid;gap:10px;max-width:520px}
 input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
@@ -97,7 +97,7 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;m
       <div id="dialwrap" hidden><span class="ptr" aria-hidden="true"></span>
         <div id="dial" aria-hidden="true"><b class="cd" style="--a:0deg">N</b><b class="cd" style="--a:90deg">E</b><b class="cd" style="--a:180deg">S</b><b class="cd" style="--a:270deg">W</b><span id="arm"><span class="kaaba">🕋</span></span></div>
       </div>
-      <p id="qmsg" aria-live="polite"></p>
+      <p id="qmsg" aria-live="polite"></p><p id="qturn" class="mut" aria-hidden="true"></p>
       <button type="button" id="cmp">Start compass</button>
     </section>
     <details><summary>How these are worked out</summary>
@@ -206,18 +206,22 @@ function render(){
 }
 const upright=()=>{$('arm').firstChild.style.transform='translateX(-50%) rotate('+(-((Q.last||0)+Q.bearing))+'deg)'}; // keep the Kaaba icon upright
 const Q={on:false,last:null,bearing:0,decl:0,timer:0};
-const qmsg=s=>{$('qmsg').textContent=s};
+const qmsg=s=>{if($('qmsg').textContent!==s)$('qmsg').textContent=s}; // live region: only state changes, so VoiceOver isn't flooded
+const qturn=s=>{if($('qturn').textContent!==s)$('qturn').textContent=s};
 function onHead(mag,acc){ // mag = degrees clockwise from magnetic north
   const head=((mag+Q.decl)%360+360)%360;
   let rot=-head;if(Q.last!=null)rot=Q.last+((((rot-Q.last)%360)+540)%360-180); // shortest way round, no spin at 359→0
   Q.last=rot;$('dial').style.transform='rotate('+rot+'deg)';upright();
   const off=(((Q.bearing-head)%360)+540)%360-180,ok=Math.abs(off)<=5;
   $('dialwrap').classList.toggle('on',ok);
-  qmsg(acc!=null&&(acc<0||acc>25)?'Compass needs calibrating: move your phone in a figure-8.':ok?'Facing the Qibla':'Turn '+(off>0?'right':'left')+' '+Math.round(Math.abs(off))+'°');
+  const cal=acc!=null&&(acc<0||acc>25);
+  qmsg(cal?'Compass needs calibrating: move your phone in a figure-8.':ok?'Facing the Qibla':'Turn toward the Kaaba');
+  qturn(cal||ok?'':'Turn '+(off>0?'right':'left')+' '+Math.round(Math.abs(off))+'°');
 }
-const onIos=e=>{if(e.webkitCompassHeading!=null)onHead(e.webkitCompassHeading,e.webkitCompassAccuracy)};
+const sideways=()=>((screen.orientation?screen.orientation.angle:window.orientation)||0)%180!==0;
+const onIos=e=>{if(e.webkitCompassHeading==null)return;if(sideways()){$('dialwrap').classList.remove('on');qturn('');qmsg('Turn your phone upright (portrait) to use the compass.');return}onHead(e.webkitCompassHeading,e.webkitCompassAccuracy)}; // iOS heading is for portrait; unverified sideways, so refuse rather than guess
 const onAbs=e=>{if(e.alpha!=null)onHead(360-e.alpha+((screen.orientation&&screen.orientation.angle)||0),null)}; // shortcut: Android path untested on a device
-function qStop(){Q.on=false;clearTimeout(Q.timer);removeEventListener('deviceorientation',onIos);removeEventListener('deviceorientationabsolute',onAbs);$('dialwrap').hidden=true;$('cmp').textContent='Start compass'}
+function qStop(){Q.on=false;clearTimeout(Q.timer);removeEventListener('deviceorientation',onIos);removeEventListener('deviceorientationabsolute',onAbs);$('dialwrap').hidden=true;qturn('');$('cmp').textContent='Start compass'}
 $('cmp').addEventListener('click',async()=>{
   if(Q.on){qStop();qmsg('');return}
   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted'){qmsg('Motion access is off. Close the app fully, reopen it and tap Start compass to be asked again.');return}}
