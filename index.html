@@ -53,6 +53,16 @@ li.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--best) 14%,transp
 .tag{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--best) 18%,transparent)}
 .note{font-size:14px;margin:8px 0 0}
 .tile{scroll-margin-top:12px}
+#dialwrap{position:relative;width:220px;height:232px;margin:10px auto 0}
+#dial{position:absolute;bottom:0;width:220px;height:220px;border-radius:50%;border:3px solid var(--line);background:var(--bg)}
+#dialwrap.on #dial{border-color:var(--best);box-shadow:0 0 0 4px color-mix(in srgb,var(--best) 25%,transparent)}
+.cd{position:absolute;left:50%;top:50%;font-size:14px;color:var(--mut);transform:translate(-50%,-50%) rotate(var(--a)) translateY(-92px) rotate(calc(-1*var(--a)))}
+.cd:first-child{color:var(--dis);font-weight:800}
+#arm{position:absolute;left:50%;top:10px;bottom:50%;width:4px;margin-left:-2px;background:var(--best);border-radius:2px;transform-origin:50% 100%}
+.kaaba{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:26px;line-height:1}
+.ptr{position:absolute;left:50%;top:0;margin-left:-9px;border:9px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
+#qmsg{min-height:1.5em;font-weight:600;margin:10px 0}
+@media(prefers-reduced-motion:no-preference){#dial{transition:transform .15s linear}}
 form{display:grid;gap:10px;max-width:520px}
 input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 label{font-size:14px;font-weight:600}
@@ -80,9 +90,19 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;m
     <nav id="strip" aria-label="Today's safe windows"></nav>
     <div class="key"><span><i class="best"></i>Safe: every school agrees</span><span><i class="ok"></i>Safe, with a school's note</span><span><i class="split"></i>Schools disagree</span><span><i class="dis"></i>Disliked</span><span><i class="no"></i>No prayer</span></div>
     <div class="grid" id="tiles" style="margin-top:14px"></div>
+    <section class="tile extra" id="qibla">
+      <div class="head"><h2>Qibla</h2><span class="ar" lang="ar">القبلة</span></div>
+      <div><b id="qdeg"></b> from true north</div>
+      <div class="mut">Turn clockwise from north by this angle, or use the compass.</div>
+      <div id="dialwrap" hidden><span class="ptr" aria-hidden="true"></span>
+        <div id="dial" aria-hidden="true"><b class="cd" style="--a:0deg">N</b><b class="cd" style="--a:90deg">E</b><b class="cd" style="--a:180deg">S</b><b class="cd" style="--a:270deg">W</b><span id="arm"><span class="kaaba">🕋</span></span></div>
+      </div>
+      <p id="qmsg" aria-live="polite"></p>
+      <button type="button" id="cmp">Start compass</button>
+    </section>
     <details><summary>How these are worked out</summary>
       <p>Five standard times use Diyanet's method: Fajr 18°, Isha 17° in Turkey and 16° elsewhere, standard Asr, and their safety minutes. Checked against Diyanet's full-year tables (Dec 2026 to Dec 2027) for Istanbul, Phoenixville and Miami: every time within 2 minutes. Far north in summer (e.g. Seattle) Diyanet's Isha differs, because it handles short nights its own way. The rest is calculated: Hanafi Asr (shadow 2×), white twilight (sun 18° below the horizon), the night's thirds and middle (Maghrib to the next Fajr). Three are estimates: sun yellowing (20 min before sunset), the end of the narrow Maghrib time (20 min), and the end of the after-sunrise ban (20 min). "Safe" means valid for every school and not disliked by any of them.</p>
-      <p>Times are in your phone's time zone. Calculation: adhan-js 4.4.3 (MIT, © 2016 Batoul Apps), bundled with this app. Hijri date: your phone's Umm al-Qura calendar, so it can differ by a day from your local announcement. Qibla: great-circle bearing from true north (a phone compass may point to magnetic north). Town names: GeoNames (CC BY 4.0), bundled.</p>
+      <p>Times are in your phone's time zone. Calculation: adhan-js 4.4.3 (MIT, © 2016 Batoul Apps), bundled with this app. Hijri date: your phone's Umm al-Qura calendar, so it can differ by a day from your local announcement. Qibla: great-circle bearing from true north. The live compass turns your phone's magnetic heading into true north with NOAA's World Magnetic Model 2025 (public domain, valid to 2029); metal and magnets nearby throw any phone compass off. Town names: GeoNames (CC BY 4.0), bundled.</p>
       <p>Location: the app asks your phone for its position each time it opens and switches when you have moved more than 10 km. Your position stays on the phone; nothing is sent anywhere.</p>
     </details>
   </div>
@@ -152,6 +172,7 @@ function fast(t){ // next of Suhoor end / Iftar from now, during Ramadan only
   return ev?'<br>'+ev[0]+' in '+mins(ev[1]-t)+' ('+fmt(ev[1])+')':'';
 }
 
+const QEL=$('qibla');
 function render(){
   $('setup').hidden=!!loc;$('main').hidden=!loc;if(!loc)return;
   const age=loc.at?Date.now()-loc.at:null;
@@ -177,8 +198,35 @@ function render(){
       '<ul>'+p.segs.map(s=>'<li class="'+(t>=s.a&&t<s.b?'cur':'')+'"><i class="sw '+s.k+'"></i><time>'+fmt(s.a)+' – '+fmt(s.b)+'</time><span>'+esc(s.t)+'</span></li>').join('')+'</ul></section>';
   }).join('')+
   '<section class="tile extra"><h2>Night</h2><div>Middle of the night: <b>'+fmt(r.mid)+'</b></div><div>Last third begins: <b>'+fmt(r.last)+'</b>: the best time for tahajjud and witr</div></section>'+
-  '<section class="tile extra"><h2>Qibla</h2><div><b>'+Math.round(r.qibla)+'° ('+PT.compass(r.qibla)+')</b> from true north</div><div class="mut">Turn clockwise from north by this angle.</div></section>';
+'';
+  $('tiles').append(QEL); // same node put back after the re-render, so a running compass isn't rebuilt
+  Q.bearing=r.qibla;Q.decl=PT.declination(loc.lat,loc.lon,0,PT.decYear(t));
+  $('qdeg').textContent=Math.round(r.qibla)+'° ('+PT.compass(r.qibla)+')';
+  $('arm').style.transform='rotate('+r.qibla+'deg)';upright();
 }
+const upright=()=>{$('arm').firstChild.style.transform='translateX(-50%) rotate('+(-((Q.last||0)+Q.bearing))+'deg)'}; // keep the Kaaba icon upright
+const Q={on:false,last:null,bearing:0,decl:0,timer:0};
+const qmsg=s=>{$('qmsg').textContent=s};
+function onHead(mag,acc){ // mag = degrees clockwise from magnetic north
+  const head=((mag+Q.decl)%360+360)%360;
+  let rot=-head;if(Q.last!=null)rot=Q.last+((((rot-Q.last)%360)+540)%360-180); // shortest way round, no spin at 359→0
+  Q.last=rot;$('dial').style.transform='rotate('+rot+'deg)';upright();
+  const off=(((Q.bearing-head)%360)+540)%360-180,ok=Math.abs(off)<=5;
+  $('dialwrap').classList.toggle('on',ok);
+  qmsg(acc!=null&&(acc<0||acc>25)?'Compass needs calibrating: move your phone in a figure-8.':ok?'Facing the Qibla':'Turn '+(off>0?'right':'left')+' '+Math.round(Math.abs(off))+'°');
+}
+const onIos=e=>{if(e.webkitCompassHeading!=null)onHead(e.webkitCompassHeading,e.webkitCompassAccuracy)};
+const onAbs=e=>{if(e.alpha!=null)onHead(360-e.alpha+((screen.orientation&&screen.orientation.angle)||0),null)}; // shortcut: Android path untested on a device
+function qStop(){Q.on=false;clearTimeout(Q.timer);removeEventListener('deviceorientation',onIos);removeEventListener('deviceorientationabsolute',onAbs);$('dialwrap').hidden=true;$('cmp').textContent='Start compass'}
+$('cmp').addEventListener('click',async()=>{
+  if(Q.on){qStop();qmsg('');return}
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted'){qmsg('Motion access is off. Close the app fully, reopen it and tap Start compass to be asked again.');return}}
+  catch{qmsg('Motion access is off. Close the app fully, reopen it and tap Start compass to be asked again.');return}
+  Q.on=true;Q.last=null;addEventListener('deviceorientation',onIos);addEventListener('deviceorientationabsolute',onAbs);
+  $('dialwrap').hidden=false;$('cmp').textContent='Stop compass';qmsg('Hold your phone flat, top pointing ahead.');
+  Q.timer=setTimeout(()=>{if(Q.on&&Q.last==null){qStop();qmsg('No compass reading from this device. Use the bearing above.')}},3000);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&Q.on){qStop();qmsg('')}});
 $('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$('t'+b.dataset.i).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 
 $('f').addEventListener('submit',e=>{e.preventDefault();
