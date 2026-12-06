@@ -145,9 +145,10 @@ const mins=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/6
 const RTEST=new URLSearchParams(location.search).has('ramadan'); // ?ramadan=1 previews Ramadan mode any day
 const isRamadan=d=>RTEST||PT.hijri(d).month===9;
 function fast(t){ // next of Suhoor end / Iftar from now, during Ramadan only
-  const y=new Date(t);y.setHours(12,0,0,0);if(!isRamadan(y))return'';
+  const y=new Date(t);y.setHours(12,0,0,0);
   const tm=new Date(y);tm.setDate(y.getDate()+1);
-  const r=calc(loc.lat,loc.lon,y),ev=[['Suhoor ends',r.p.fajr],['Iftar',r.p.maghrib],...(isRamadan(tm)?[['Suhoor ends',r.fajrN]]:[])].find(e=>e[1]>t);
+  if(!isRamadan(y)&&!isRamadan(tm))return''; // the eve of 1 Ramadan still needs the first suhoor
+  const r=calc(loc.lat,loc.lon,y),ev=[...(isRamadan(y)?[['Suhoor ends',r.p.fajr],['Iftar',r.p.maghrib]]:[]),...(isRamadan(tm)?[['Suhoor ends',r.fajrN]]:[])].find(e=>e[1]>t);
   return ev?'<br>'+ev[0]+' in '+mins(ev[1]-t)+' ('+fmt(ev[1])+')':'';
 }
 
