@@ -1,4 +1,4 @@
-// Self-check for lib.js: node preview/test.js
+// Self-check for lib.js: node test.js
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const PT = require('./lib.js');
 const t = fs.readFileSync(path.join(__dirname, 'towns.txt'), 'utf8');

@@ -47,6 +47,12 @@ li.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--best) 14%,transp
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:10px}
 .key span{display:inline-flex;gap:6px;align-items:center}.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .extra{display:grid;gap:4px;font-size:14px}
+#strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px;margin:-6px 0 18px}
+#strip button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;font-size:14px;line-height:1.25;padding:6px 12px;text-align:left}
+#strip b{font-weight:700}#strip span{white-space:nowrap}#strip button.cur{border-color:var(--best);box-shadow:inset 0 0 0 1px var(--best)}
+.tag{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--best) 18%,transparent)}
+.note{font-size:14px;margin:8px 0 0}
+.tile{scroll-margin-top:12px}
 form{display:grid;gap:10px;max-width:520px}
 input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 label{font-size:14px;font-weight:600}
@@ -71,16 +77,17 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;m
   </div>
   <div id="main" hidden>
     <div id="now" aria-live="polite"></div>
+    <nav id="strip" aria-label="Today's safe windows"></nav>
     <div class="key"><span><i class="best"></i>Safe: every school agrees</span><span><i class="ok"></i>Safe, with a school's note</span><span><i class="split"></i>Schools disagree</span><span><i class="dis"></i>Disliked</span><span><i class="no"></i>No prayer</span></div>
     <div class="grid" id="tiles" style="margin-top:14px"></div>
     <details><summary>How these are worked out</summary>
       <p>Five standard times use Diyanet's method: Fajr 18°, Isha 17° in Turkey and 16° elsewhere, standard Asr, and their safety minutes. Checked against Diyanet's full-year tables (Dec 2026 to Dec 2027) for Istanbul, Phoenixville and Miami: every time within 2 minutes. Far north in summer (e.g. Seattle) Diyanet's Isha differs, because it handles short nights its own way. The rest is calculated: Hanafi Asr (shadow 2×), white twilight (sun 18° below the horizon), the night's thirds and middle (Maghrib to the next Fajr). Three are estimates: sun yellowing (20 min before sunset), the end of the narrow Maghrib time (20 min), and the end of the after-sunrise ban (20 min). "Safe" means valid for every school and not disliked by any of them.</p>
-      <p>Times are in your phone's time zone. Calculation: adhan-js 4.4.3 (MIT, © 2016 Batoul Apps), bundled with this app.</p>
+      <p>Times are in your phone's time zone. Calculation: adhan-js 4.4.3 (MIT, © 2016 Batoul Apps), bundled with this app. Hijri date: your phone's Umm al-Qura calendar, so it can differ by a day from your local announcement. Qibla: great-circle bearing from true north (a phone compass may point to magnetic north). Town names: GeoNames (CC BY 4.0), bundled.</p>
       <p>Location: the app asks your phone for its position each time it opens and switches when you have moved more than 10 km. Your position stays on the phone; nothing is sent anywhere.</p>
     </details>
   </div>
 </div>
-<script src="vendor/adhan.umd.min.js"></script>
+<script src="vendor/adhan.umd.min.js"></script><script src="lib.js"></script>
 <script>
 {
 const A=adhan,$=id=>document.getElementById(id);
@@ -103,11 +110,11 @@ function calc(lat,lon,d){
   const S=(a,b,k,t)=>({a,b,k,t});
   const tidy=p=>{let cur=p.segs[0].a;p.segs=p.segs.flatMap(x=>{const a=x.a>cur?x.a:cur;if(x.b<=a)return[];cur=x.b;return[{...x,a}]}); // high latitudes can squeeze a zone to nothing
     const ok=p.segs.filter(x=>x.k==='best'||x.k==='ok');p.safe=ok.length?[ok[0].a,ok[ok.length-1].b]:null;return p};
-  return {last,mid,list:[
+  return {last,mid,p,fajrN,qibla:A.Qibla(c),list:[
    {n:'Fajr',ar:'الفجر',segs:[
      S(p.fajr,p.sunrise,'best','Valid for every school. Most prefer it early, in the dark; Hanafis prefer it once the sky lightens. One rak‘ah before sunrise still counts.'),
      S(p.sunrise,add(raw.sunrise,20),'no','Sun rising: no prayer until it is fully up (≈20 min).')]},
-   {n:'Dhuhr',ar:'الظهر',segs:[
+   {n:d.getDay()===5?'Jumu‘ah':'Dhuhr',ar:d.getDay()===5?'الجمعة':'الظهر',segs:[
      S(add(raw.dhuhr,-5),p.dhuhr,'no','Sun at its peak: wait.'),
      S(p.dhuhr,p.asr,'best','Fine for everyone. In intense heat it is sunnah to delay it until it cools, but before this ends.'),
      S(p.asr,asr2,'split','Hanafi: still Dhuhr. Other schools: Asr has begun, so Dhuhr is late.')]},
@@ -135,31 +142,50 @@ function nowInfo(){
 const LBL={best:'safe for every school',ok:'safe, with a school\'s note',split:'schools disagree',dis:'disliked',no:'no prayer now'};
 const mins=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
 
+const RTEST=new URLSearchParams(location.search).has('ramadan'); // ?ramadan=1 previews Ramadan mode any day
+const isRamadan=d=>RTEST||PT.hijri(d).month===9;
+function fast(t){ // next of Suhoor end / Iftar from now, during Ramadan only
+  const y=new Date(t);y.setHours(12,0,0,0);
+  const tm=new Date(y);tm.setDate(y.getDate()+1);
+  if(!isRamadan(y)&&!isRamadan(tm))return''; // the eve of 1 Ramadan still needs the first suhoor
+  const r=calc(loc.lat,loc.lon,y),ev=[...(isRamadan(y)?[['Suhoor ends',r.p.fajr],['Iftar',r.p.maghrib]]:[]),...(isRamadan(tm)?[['Suhoor ends',r.fajrN]]:[])].find(e=>e[1]>t);
+  return ev?'<br>'+ev[0]+' in '+mins(ev[1]-t)+' ('+fmt(ev[1])+')':'';
+}
+
 function render(){
   $('setup').hidden=!!loc;$('main').hidden=!loc;if(!loc)return;
-  $('where').textContent=(note?note+' · ':'')+(loc.name||(loc.lat.toFixed(3)+', '+loc.lon.toFixed(3)))+' · Diyanet · '+day.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
+  const age=loc.at?Date.now()-loc.at:null;
+  $('where').textContent=[note,loc.name||(loc.lat.toFixed(3)+', '+loc.lon.toFixed(3)),age!=null&&'checked '+PT.ago(age)+(age>864e5?' · tap Location to refresh':''),PT.hijri(day).text,day.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(' · ');
   const r=calc(loc.lat,loc.lon,day),n=nowInfo(),t=new Date();
+  const fri=day.getDay()===5,ram=isRamadan(day);
+  const tag={Fajr:ram&&'Suhoor ends '+fmt(r.p.fajr),Maghrib:ram&&'Iftar '+fmt(r.p.maghrib)};
+  $('strip').innerHTML=r.list.map((p,i)=>'<button type="button" data-i="'+i+'" class="'+(n&&n.p.n===p.n&&p.segs.some(s=>t>=s.a&&t<s.b)?'cur':'')+'"><b>'+p.n+'</b><span>'+(p.safe?fmt(p.safe[0])+'–'+fmt(p.safe[1]):'none safe')+'</span></button>').join('');
   if(n&&!n.p.safe){$('now').innerHTML='<span class="sm">Now · '+fmt(t)+'</span><b>'+n.p.n+': '+LBL[n.s.k]+'</b>No time today that every school calls safe';}
   else if(n){const sf=n.p.safe[1],left=sf-t;
     $('now').innerHTML='<span class="sm">Now · '+fmt(t)+'</span><b>'+n.p.n+': '+LBL[n.s.k]+'</b>'+(t>=n.p.safe[0]&&left>0?'Safe zone ends in '+mins(left)+' ('+fmt(sf)+')':t<n.p.safe[0]?'Safe zone starts '+fmt(n.p.safe[0]):'Safe zone ended '+fmt(sf));
   }else{const nx=r.list.flatMap(p=>[{p,a:p.segs.find(s=>s.k!=='no').a}]).find(x=>x.a>t);
     $('now').innerHTML='<span class="sm">Now · '+fmt(t)+'</span><b>Between prayers</b>'+(nx?nx.p.n+' begins '+fmt(nx.a)+', in '+mins(nx.a-t):'');}
-  $('tiles').innerHTML=r.list.map(p=>{
+  $('now').innerHTML+=fast(t);
+  $('tiles').innerHTML=r.list.map((p,i)=>{
     const a=p.segs[0].a,b=p.segs[p.segs.length-1].b,span=b-a;
     const pin=t>=a&&t<b?'<span class="pin" style="left:'+((t-a)/span*100).toFixed(2)+'%"></span>':'';
-    return '<section class="tile"><div class="head"><h2>'+p.n+'</h2><span class="ar" lang="ar">'+p.ar+'</span></div>'+
+    return '<section class="tile" id="t'+i+'"><div class="head"><h2>'+p.n+'</h2><span class="ar" lang="ar">'+p.ar+'</span></div>'+
+      (tag[p.n]?'<span class="tag">'+tag[p.n]+'</span>':'')+
+      (fri&&i===1?'<p class="note">Friday: pray Jumu‘ah with the congregation, from the start of Dhuhr. If you miss it, pray Dhuhr.</p>':'')+
       (p.safe?'<div class="safe"><div>Safe start<strong>'+fmt(p.safe[0])+'</strong></div><div>Safe finish<strong>'+fmt(p.safe[1])+'</strong></div></div>':'<p class="mut">No window today that every school calls safe.</p>')+
       '<div class="bar" role="img" aria-label="'+p.n+' time band">'+p.segs.map(s=>'<i class="'+s.k+'" style="width:'+((s.b-s.a)/span*100).toFixed(2)+'%"></i>').join('')+pin+'</div>'+
       '<ul>'+p.segs.map(s=>'<li class="'+(t>=s.a&&t<s.b?'cur':'')+'"><i class="sw '+s.k+'"></i><time>'+fmt(s.a)+' – '+fmt(s.b)+'</time><span>'+esc(s.t)+'</span></li>').join('')+'</ul></section>';
   }).join('')+
-  '<section class="tile extra"><h2>Night</h2><div>Middle of the night: <b>'+fmt(r.mid)+'</b></div><div>Last third begins: <b>'+fmt(r.last)+'</b>: the best time for tahajjud and witr</div></section>';
+  '<section class="tile extra"><h2>Night</h2><div>Middle of the night: <b>'+fmt(r.mid)+'</b></div><div>Last third begins: <b>'+fmt(r.last)+'</b>: the best time for tahajjud and witr</div></section>'+
+  '<section class="tile extra"><h2>Qibla</h2><div><b>'+Math.round(r.qibla)+'° ('+PT.compass(r.qibla)+')</b> from true north</div><div class="mut">Turn clockwise from north by this angle.</div></section>';
 }
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$('t'+b.dataset.i).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 
 $('f').addEventListener('submit',e=>{e.preventDefault();
   const m=$('ll').value.match(/-?\d+(?:\.\d+)?/g);
   const lat=m&&+m[0],lon=m&&+m[1];
   if(!m||m.length<2||Math.abs(lat)>90||Math.abs(lon)>180){$('err').textContent='Enter two numbers, like 41.0082, 28.9784.';return}
-  $('err').textContent='';loc={lat,lon,name:$('nm').value.trim().slice(0,40)};store.set(loc);render();});
+  $('err').textContent='';loc={lat,lon,name:$('nm').value.trim().slice(0,40)};store.set(loc);render();if(!loc.name)nameIt();});
 $('loc').addEventListener('click',()=>{if(loc){$('ll').value=loc.lat+', '+loc.lon;$('nm').value=loc.name||''}$('setup').hidden=false;$('main').hidden=true;$('ll').focus()});
 const shift=k=>{day.setDate(day.getDate()+k);render()};
 $('prev').addEventListener('click',()=>shift(-1));$('next').addEventListener('click',()=>shift(1));
@@ -169,9 +195,17 @@ const km=(a,b)=>{const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)*r/
 function locate(force){ // GPS wins when you have moved >10 km (or asked); otherwise keep the saved place and its name
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(p=>{const here={lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4)};
-    if(force||!loc||km(loc,here)>10){note=loc?'Location updated':'';loc={...here,name:'Current location'};store.set(loc);render()}},
+    if(force||!loc||km(loc,here)>10){note=loc?'Location updated':'';loc={...here,name:''}}
+    loc.at=Date.now();store.set(loc);render();
+    if(!loc.name||loc.name==='Current location')nameIt()},
     ()=>{if(force){$('err').textContent='Could not get your location. Check Settings › Privacy › Location Services, or paste coordinates.'}},
     {enableHighAccuracy:false,timeout:15000,maximumAge:10*60000});
+}
+let towns;
+function nameIt(){ // nearest town from the bundled list; offline before first load = keep the current name
+  const me=loc;
+  (towns||=fetch('towns.txt').then(r=>{if(!r.ok)throw r.status;return r.text()}).catch(e=>{towns=null;throw e}))
+    .then(t=>{if(loc!==me)return;loc.name=PT.nearestTown(t,loc.lat,loc.lon);store.set(loc);render()}).catch(()=>{});
 }
 $('gps').addEventListener('click',()=>{$('err').textContent='Finding you…';locate(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();locate(false)}});
