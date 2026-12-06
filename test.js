@@ -17,4 +17,12 @@ assert.strictEqual(PT.ago(4 * 60000), '4 min ago');
 assert.strictEqual(PT.ago(3 * 3600000), '3 h ago');
 assert.strictEqual(PT.ago(2 * 86400000), '2 days ago');
 assert.ok(fs.statSync(path.join(__dirname, 'towns.txt')).size < 1024 * 1024);
+// NOAA WMM2025 official test values: field 5 = declination
+const rows = fs.readFileSync(path.join(__dirname, 'data/WMM2025_TestValues.txt'), 'utf8').split('\n').filter(l => /^\s*20\d\d/.test(l)).map(l => l.trim().split(/\s+/).map(Number));
+assert.ok(rows.length >= 10, 'test rows found: ' + rows.length);
+for (const [yr, alt, lat, lon, D] of rows) {
+  const got = PT.declination(lat, lon, alt, yr);
+  assert.ok(Math.abs(got - D) < 0.01, `WMM ${yr} ${alt}km ${lat},${lon}: got ${got.toFixed(3)} want ${D}`);
+}
+assert.ok(Math.abs(PT.decYear(new Date(2025, 6, 2, 12)) - 2025.5) < 0.01);
 console.log('ok');
