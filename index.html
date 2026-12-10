@@ -101,7 +101,7 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;m
       <button type="button" id="cmp">Start compass</button>
     </section>
     <details><summary>How these are worked out</summary>
-      <p>Five standard times use Diyanet's method: Fajr 18°, Isha 17° in Turkey and 16° elsewhere, standard Asr, and their safety minutes. Checked against Diyanet's full-year tables (Dec 2026 to Dec 2027) for Istanbul, Phoenixville and Miami: every time within 2 minutes. Far north in summer (e.g. Seattle) Diyanet's Isha differs, because it handles short nights its own way. The rest is calculated: Hanafi Asr (shadow 2×), white twilight (sun 18° below the horizon), the night's thirds and middle (Maghrib to the next Fajr). Three are estimates: sun yellowing (20 min before sunset), the end of the narrow Maghrib time (20 min), and the end of the after-sunrise ban (20 min). "Safe" means valid for every school and not disliked by any of them.</p>
+      <p>Five standard times use Diyanet's method: Fajr 18°, Isha 17° in Turkey and 16° elsewhere, standard Asr, and their safety minutes. Checked against Diyanet's full-year tables (Dec 2026 to Dec 2027) for Istanbul, Phoenixville and Miami: every time within 2 minutes. Far north in summer (e.g. Seattle) Diyanet's Isha differs, because it handles short nights its own way. The rest is calculated: Hanafi Asr (shadow 2×), white twilight (sun 18° below the horizon), the night's thirds and middle (Maghrib to the next Fajr). Three are estimates: sun yellowing (20 min before sunset), the end of the narrow Maghrib time (20 min), and the end of the after-sunrise ban (20 min). "Safe" means valid for every school and not disliked by any of them. Fasting: stop eating at dawn by the steepest angle major methods use (20°, e.g. Indonesia and Singapore), 10 to 20 minutes before Diyanet's imsak; break it at Diyanet's Maghrib, sunset plus 7 minutes.</p>
       <p>Times are in your phone's time zone. Calculation: adhan-js 4.4.3 (MIT, © 2016 Batoul Apps), bundled with this app. Hijri date: your phone's Umm al-Qura calendar, so it can differ by a day from your local announcement. Qibla: great-circle bearing from true north. The live compass turns your phone's magnetic heading into true north with NOAA's World Magnetic Model 2025 (public domain, valid to 2029); metal and magnets nearby throw any phone compass off. Town names: GeoNames (CC BY 4.0), bundled.</p>
       <p>Location: the app asks your phone for its position each time it opens and switches when you have moved more than 10 km. Your position stays on the phone; nothing is sent anywhere.</p>
     </details>
@@ -125,12 +125,14 @@ function calc(lat,lon,d){
   const raw=new A.PrayerTimes(c,d,new A.CalculationParameters('Other',18,18)); // no safety minutes; Isha at 18° = white twilight
   const nd=new Date(d);nd.setDate(d.getDate()+1);
   const fajrN=new A.PrayerTimes(c,nd,T()).fajr,night=fajrN-p.maghrib;
+  const deep=PT.sunGetsBelow(lat,d,20),d20=new A.PrayerTimes(c,d,new A.CalculationParameters('Other',20,18)).fajr; // 20° = earliest dawn angle any major method uses
+  const imsak=deep&&d20<p.fajr?d20:p.fajr; // far north in summer the sun never gets 20° down: fall back to Diyanet's imsak
   const third=new Date(+p.maghrib+night/3),mid=new Date(+p.maghrib+night/2),last=new Date(+p.maghrib+night*2/3);
   const yellow=add(raw.maghrib,-20),white=raw.isha>p.isha?raw.isha:p.isha,narrow=add(p.maghrib,20);
   const S=(a,b,k,t)=>({a,b,k,t});
   const tidy=p=>{let cur=p.segs[0].a;p.segs=p.segs.flatMap(x=>{const a=x.a>cur?x.a:cur;if(x.b<=a)return[];cur=x.b;return[{...x,a}]}); // high latitudes can squeeze a zone to nothing
     const ok=p.segs.filter(x=>x.k==='best'||x.k==='ok');p.safe=ok.length?[ok[0].a,ok[ok.length-1].b]:null;return p};
-  return {last,mid,p,fajrN,qibla:A.Qibla(c),list:[
+  return {last,mid,p,fajrN,imsak,deep,sunset:raw.maghrib,qibla:A.Qibla(c),list:[
    {n:'Fajr',ar:'الفجر',segs:[
      S(p.fajr,p.sunrise,'best','Valid for every school. Most prefer it early, in the dark; Hanafis prefer it once the sky lightens. One rak‘ah before sunrise still counts.'),
      S(p.sunrise,add(raw.sunrise,20),'no','Sun rising: no prayer until it is fully up (≈20 min).')]},
@@ -164,11 +166,11 @@ const mins=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/6
 
 const RTEST=new URLSearchParams(location.search).has('ramadan'); // ?ramadan=1 previews Ramadan mode any day
 const isRamadan=d=>RTEST||PT.hijri(d).month===9;
-function fast(t){ // next of Suhoor end / Iftar from now, during Ramadan only
+function fast(t){ // next of safe stop-eating time / Iftar from now, during Ramadan only
   const y=new Date(t);y.setHours(12,0,0,0);
   const tm=new Date(y);tm.setDate(y.getDate()+1);
   if(!isRamadan(y)&&!isRamadan(tm))return''; // the eve of 1 Ramadan still needs the first suhoor
-  const r=calc(loc.lat,loc.lon,y),ev=[...(isRamadan(y)?[['Suhoor ends',r.p.fajr],['Iftar',r.p.maghrib]]:[]),...(isRamadan(tm)?[['Suhoor ends',r.fajrN]]:[])].find(e=>e[1]>t);
+  const r=calc(loc.lat,loc.lon,y),ev=[...(isRamadan(y)?[['Stop eating',r.imsak],['Iftar',r.p.maghrib]]:[]),...(isRamadan(tm)?[['Stop eating',calc(loc.lat,loc.lon,tm).imsak]]:[])].find(e=>e[1]>t);
   return ev?'<br>'+ev[0]+' in '+mins(ev[1]-t)+' ('+fmt(ev[1])+')':'';
 }
 
@@ -179,7 +181,7 @@ function render(){
   $('where').textContent=[note,loc.name||(loc.lat.toFixed(3)+', '+loc.lon.toFixed(3)),age!=null&&'checked '+PT.ago(age)+(age>864e5?' · tap Location to refresh':''),PT.hijri(day).text,day.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(' · ');
   const r=calc(loc.lat,loc.lon,day),n=nowInfo(),t=new Date();
   const fri=day.getDay()===5,ram=isRamadan(day);
-  const tag={Fajr:ram&&'Suhoor ends '+fmt(r.p.fajr),Maghrib:ram&&'Iftar '+fmt(r.p.maghrib)};
+  const tag={Fajr:ram&&'Stop eating by '+fmt(r.imsak),Maghrib:ram&&'Iftar '+fmt(r.p.maghrib)};
   $('strip').innerHTML=r.list.map((p,i)=>'<button type="button" data-i="'+i+'" class="'+(n&&n.p.n===p.n&&p.segs.some(s=>t>=s.a&&t<s.b)?'cur':'')+'"><b>'+p.n+'</b><span>'+(p.safe?fmt(p.safe[0])+'–'+fmt(p.safe[1]):'none safe')+'</span></button>').join('');
   if(n&&!n.p.safe){$('now').innerHTML='<span class="sm">Now · '+fmt(t)+'</span><b>'+n.p.n+': '+LBL[n.s.k]+'</b>No time today that every school calls safe';}
   else if(n){const sf=n.p.safe[1],left=sf-t;
@@ -198,6 +200,7 @@ function render(){
       '<ul>'+p.segs.map(s=>'<li class="'+(t>=s.a&&t<s.b?'cur':'')+'"><i class="sw '+s.k+'"></i><time>'+fmt(s.a)+' – '+fmt(s.b)+'</time><span>'+esc(s.t)+'</span></li>').join('')+'</ul></section>';
   }).join('')+
   '<section class="tile extra"><h2>Night</h2><div>Middle of the night: <b>'+fmt(r.mid)+'</b></div><div>Last third begins: <b>'+fmt(r.last)+'</b>: the best time for tahajjud and witr</div></section>'+
+  '<section class="tile extra"><h2>Fasting</h2><div>Safe to stop eating by: <b>'+fmt(r.imsak)+'</b> '+(r.deep?'(dawn at 20°, the earliest any major method uses; Diyanet\'s imsak is '+fmt(r.p.fajr)+')':'(Diyanet\'s imsak: the sun doesn\'t get 20° below the horizon tonight)')+'</div><div>Safe to break the fast at: <b>'+fmt(r.p.maghrib)+'</b> (sunset '+fmt(r.sunset)+' plus Diyanet\'s 7 safety minutes; hastening iftar is sunnah, so no need to wait longer)</div></section>'+
 '';
   $('tiles').append(QEL); // same node put back after the re-render, so a running compass isn't rebuilt
   Q.bearing=r.qibla;Q.decl=PT.declination(loc.lat,loc.lon,0,PT.decYear(t));

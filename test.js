@@ -25,4 +25,10 @@ for (const [yr, alt, lat, lon, D] of rows) {
   assert.ok(Math.abs(got - D) < 0.01, `WMM ${yr} ${alt}km ${lat},${lon}: got ${got.toFixed(3)} want ${D}`);
 }
 assert.ok(Math.abs(PT.decYear(new Date(2025, 6, 2, 12)) - 2025.5) < 0.01);
+// Does the sun get 20° below the horizon tonight? (decides the 20° 'stop eating' time)
+assert.strictEqual(PT.sunGetsBelow(40.13, new Date(2027, 5, 21, 12), 20), true);  // Phoenixville midsummer: ~26°
+assert.strictEqual(PT.sunGetsBelow(47.6, new Date(2027, 5, 21, 12), 20), false);  // Seattle midsummer: ~19°
+assert.strictEqual(PT.sunGetsBelow(51.5, new Date(2027, 1, 15, 12), 20), true);   // London February
+assert.strictEqual(PT.sunGetsBelow(-33.9, new Date(2027, 5, 21, 12), 20), true);  // Cape Town winter
+assert.strictEqual(PT.sunGetsBelow(-55, new Date(2027, 11, 21, 12), 20), false);  // far south, its midsummer
 console.log('ok');

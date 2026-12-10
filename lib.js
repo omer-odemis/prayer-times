@@ -62,6 +62,11 @@
     return Math.atan2(Ys, X) / rad;
   }
   const decYear = d => { const y = d.getFullYear(), s = new Date(y, 0, 1), e = new Date(y + 1, 0, 1); return y + (d - s) / (e - s); };
-  const PT = { nearestTown, hijri, compass, ago, declination, decYear };
+  // Lowest the sun gets tonight is 90° - |lat + solar declination|. shortcut: declination formula is ±1°, so nights within ~1° of the limit may go either way
+  function sunGetsBelow(lat, d, deg) {
+    const doy = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5;
+    return 90 - Math.abs(lat + 23.44 * Math.sin(2 * Math.PI * (doy - 81) / 365)) > deg;
+  }
+  const PT = { nearestTown, hijri, compass, ago, declination, decYear, sunGetsBelow };
   if (typeof module !== 'undefined') module.exports = PT; else root.PT = PT;
 })(this);
