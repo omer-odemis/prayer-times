@@ -5,54 +5,67 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <title>Prayer Times</title>
 <style>
-/* VOICE calm, exact, a personal tool read at a glance
-   IDEA an Iznik-tile prayer timetable: each prayer a tile with its own time band
-   PICTURE the coloured band per prayer, now-marker riding it
-   COLOUR cobalt ink, turquoise for safe, tomato for disliked; white day, deep cobalt night
-   TYPE system font (SF on iPhone, works offline), tabular numerals
-   LAYOUT now-banner on top, then five tiles in one column (two on wide screens) */
-:root{color-scheme:light dark;--bg:light-dark(#f7f9fc,#0c1430);--card:light-dark(#fff,#13204a);--ink:light-dark(#142a6b,#e6ecff);--mut:light-dark(#5b6a92,#9fb0dd);--line:light-dark(#dfe5f2,#243466);
---best:#1f9e9a;--ok:light-dark(#8fd3cf,#a3e4df);--split:light-dark(#c9d2ea,#3b4a7c);--dis:#d2503f;--no:light-dark(#5a6378,#55607c)}
+/* VOICE exact, quiet, reverent: a timetable read at a glance, often at night
+   IDEA the day as one band of time; each prayer's safe window lit on it
+   PICTURE the day ribbon under "Now", then each prayer's own band
+   COLOUR ink on deep cobalt (white by day); turquoise = safe, tomato = disliked; nothing else coloured
+   TYPE iOS system type, tabular figures; LAYOUT one column of iPhone-style grouped lists, two columns on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#0a1128);--card:light-dark(#fff,#121b3d);--ink:light-dark(#0f1f55,#e9eeff);--mut:light-dark(#56648c,#97a6d4);--line:light-dark(#e2e7f2,#1f2a52);--tint:light-dark(#127370,#5fd4cc);
+--best:#1f9e9a;--ok:light-dark(#8fd3cf,#a3e4df);--split:light-dark(#c9d2ea,#3b4a7c);--dis:#d2503f;--no:light-dark(#8a93a8,#4a5574)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
-.band{padding:max(clamp(18px,4vw,40px),env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left));max-width:1100px;margin:auto}
-h1,h2{font-weight:700;margin:0;line-height:1.1}
-h1{font-size:clamp(26px,5vw,36px)}h2{font-size:22px}
-.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.mut{color:var(--mut)}.sm{font-size:13px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+.band{padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:1100px;margin:auto}
+h1,h2{margin:0;line-height:1.1;font-weight:700}
+h1{font-size:clamp(30px,7vw,34px);letter-spacing:-.01em}h2{font-size:21px}
+.top{display:grid;gap:12px}
+.mut{color:var(--mut)}.sm{font-size:15px}
+#where{margin-top:4px}
 button,input{font:inherit;color:inherit}
-button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--best);outline-offset:2px}
-.nav{display:flex;gap:6px}
-#now{margin:18px 0;padding:18px 20px;border-radius:16px;background:var(--ink);color:var(--bg)}
-#now b{font-size:clamp(22px,5vw,30px);display:block;line-height:1.15}
-.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:color-mix(in srgb,var(--tint) 14%,transparent);color:var(--tint);font-weight:600;cursor:pointer}
+button:active{opacity:.6}
+button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+.nav{display:flex;gap:8px;flex-wrap:wrap}.nav #prev,.nav #next{width:44px;padding:0;font-size:22px}
+.nav #loc{margin-left:auto;background:none;padding:0 4px}
+#now{margin:26px 0 0}
+#now .sm{display:block;color:var(--mut)}
+#now b{font-size:clamp(26px,6.5vw,30px);display:block;line-height:1.15;margin:2px 0 4px;letter-spacing:-.01em}
+#ribbon{margin:18px 0 22px}
+.rb{position:relative;height:12px;border-radius:6px;background:var(--line)}
+.rb i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--best)}
+.rb .pin{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.rbx{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:6px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+#strip{display:grid;background:var(--card);border-radius:14px;overflow:hidden;margin:0 0 10px}
+#strip button{display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:0;background:none;color:var(--ink);font-weight:400;min-height:48px;padding:0 16px;text-align:left;box-shadow:inset 0 -1px var(--line)}
+#strip button:last-child{box-shadow:none}
+#strip b{font-weight:600}#strip span{white-space:nowrap;color:var(--mut)}
+#strip button.cur b,#strip button.cur span{color:var(--tint);font-weight:700}
+.tile{background:var(--card);border-radius:18px;padding:18px;container-type:inline-size;scroll-margin-top:12px}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.ar{font-size:20px;color:var(--mut)}
-.safe{display:flex;gap:18px;margin:10px 0 12px;flex-wrap:wrap}
-.safe div{font-size:13px;color:var(--mut)}.safe strong{display:block;font-weight:700;font-size:26px;color:var(--ink);white-space:nowrap}
-.bar{position:relative;display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)}
+.ar{font-size:22px;color:var(--mut)}
+.safe{display:flex;gap:24px;margin:12px 0 14px;flex-wrap:wrap}
+.safe div{font-size:15px;color:var(--mut)}.safe strong{display:block;font-weight:600;font-size:30px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+.bar{position:relative;display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
 .bar i{display:block;height:100%}
-.pin{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--card)}
+.bar .pin{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}
 .best{background:var(--best)}.ok{background:var(--ok)}.split{background:repeating-linear-gradient(135deg,var(--split) 0 5px,transparent 5px 9px)}.dis{background:var(--dis)}.no{background:var(--no)}
 ul{list-style:none;padding:0;margin:12px 0 0}
-li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
-li .sw{width:12px;height:12px;border-radius:3px;margin-top:5px}li>span{grid-column:2}
-.tile{container-type:inline-size}@container (min-width:440px){li{grid-template-columns:12px 11.5em minmax(0,1fr)}li>span{grid-column:auto}}
+li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+li .sw{width:12px;height:12px;border-radius:3px;margin-top:4px}li>span{grid-column:2;color:var(--mut)}
+@container (min-width:440px){li{grid-template-columns:12px 11.5em minmax(0,1fr)}li>span{grid-column:auto}}
 li time{white-space:nowrap;font-weight:600}
-li.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--best) 14%,transparent),transparent)}
-.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:10px}
+li.cur span{color:var(--ink)}li.cur time{color:var(--tint)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin:0 0 22px}
 .key span{display:inline-flex;gap:6px;align-items:center}.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.extra{display:grid;gap:4px;font-size:14px}
-#strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px;margin:-6px 0 18px}
-#strip button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;font-size:14px;line-height:1.25;padding:6px 12px;text-align:left}
-#strip b{font-weight:700}#strip span{white-space:nowrap}#strip button.cur{border-color:var(--best);box-shadow:inset 0 0 0 1px var(--best)}
-.tag{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--best) 18%,transparent)}
-.note{font-size:14px;margin:8px 0 0}
-.tile{scroll-margin-top:12px}
+.rows{margin:10px 0 0}
+.rows div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rows dt{color:var(--mut)}.rows dd{margin:0;font-weight:600;white-space:nowrap}
+.tag{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;color:var(--tint);background:color-mix(in srgb,var(--tint) 14%,transparent)}
+.note{font-size:15px;margin:10px 0 0;color:var(--mut)}
+.extra{display:grid;gap:4px}
+#qibla{margin-top:16px}
 #dialwrap{position:relative;width:220px;height:232px;margin:10px auto 0}
 #dial{position:absolute;bottom:0;width:220px;height:220px;border-radius:50%;border:3px solid var(--line);background:var(--bg)}
 #dialwrap.on #dial{border-color:var(--best);box-shadow:0 0 0 4px color-mix(in srgb,var(--best) 25%,transparent)}
@@ -62,19 +75,18 @@ li.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--best) 14%,transp
 .kaaba{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:26px;line-height:1}
 .ptr{position:absolute;left:50%;top:0;margin-left:-9px;border:9px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
 #qmsg{min-height:1.5em;font-weight:600;margin:10px 0 0}#qturn{min-height:1.5em;margin:0 0 10px}
-@media(prefers-reduced-motion:no-preference){#dial{transition:transform .15s linear}}
+@media(prefers-reduced-motion:no-preference){#dial{transition:transform .15s linear}.pin{transition:left .6s ease}}
 form{display:grid;gap:10px;max-width:520px}
-input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
-label{font-size:14px;font-weight:600}
-.err{color:var(--dis);font-size:14px;min-height:1.2em}
-details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
-@media(prefers-reduced-motion:no-preference){.pin{transition:left .6s ease}}
+input{min-height:44px;font-size:17px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+label{font-size:15px;font-weight:600}
+.err{color:var(--dis);font-size:15px;min-height:1.2em}
+details{margin-top:22px;font-size:15px;color:var(--mut)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--tint);font-weight:600}
 /* iOS 26+ home-screen apps blur the status-bar edge unless a fixed, near-full-width, opaque-coloured box sits at the top; this strip declares the page colour but paints nothing (background-clip:text). See github.com/rexdotsh/ios-pwa-top-blur */
 .edge{position:fixed;top:0;left:0;right:0;height:11px;z-index:2147483647;pointer-events:none;background-color:var(--bg);-webkit-background-clip:text;background-clip:text}
 </style></head><body><div class="edge" aria-hidden="true"></div>
 <div class="band">
   <div class="top">
-    <div><h1>Prayer safe zones</h1><div class="mut sm" id="where">Diyanet times</div></div>
+    <div><h1 id="day">Prayer safe zones</h1><div class="mut sm" id="where">Diyanet times</div></div>
     <div class="nav"><button id="prev" aria-label="Previous day">‹</button><button id="today">Today</button><button id="next" aria-label="Next day">›</button><button id="loc">Location</button></div>
   </div>
   <div id="setup" hidden>
@@ -88,7 +100,7 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;m
     </form>
   </div>
   <div id="main" hidden>
-    <div id="now" aria-live="polite"></div>
+    <div id="now" aria-live="polite"></div><div id="ribbon" role="img"></div>
     <nav id="strip" aria-label="Today's safe windows"></nav>
     <div class="key"><span><i class="best"></i>Safe: every school agrees</span><span><i class="ok"></i>Safe, with a school's note</span><span><i class="split"></i>Schools disagree</span><span><i class="dis"></i>Disliked</span><span><i class="no"></i>No prayer</span></div>
     <div class="grid" id="tiles" style="margin-top:14px"></div>
@@ -180,7 +192,8 @@ const QEL=$('qibla');
 function render(){
   $('setup').hidden=!!loc;$('main').hidden=!loc;if(!loc)return;
   const age=loc.at?Date.now()-loc.at:null;
-  $('where').textContent=[note,loc.name||(loc.lat.toFixed(3)+', '+loc.lon.toFixed(3)),age!=null&&'checked '+PT.ago(age)+(age>864e5?' · tap Location to refresh':''),PT.hijri(day).text,day.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(' · ');
+  $('where').textContent=[note,loc.name||(loc.lat.toFixed(3)+', '+loc.lon.toFixed(3)),age!=null&&'checked '+PT.ago(age)+(age>864e5?' · tap Location to refresh':''),PT.hijri(day).text].filter(Boolean).join(' · ');
+  $('day').textContent=day.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
   const r=calc(loc.lat,loc.lon,day),n=nowInfo(),t=new Date();
   const fri=day.getDay()===5,ram=isRamadan(day);
   const tag={Fajr:ram&&'Stop eating by '+fmt(r.imsak),Maghrib:ram&&'Iftar '+fmt(r.p.maghrib)};
@@ -191,6 +204,9 @@ function render(){
   }else{const nx=r.list.flatMap(p=>[{p,a:p.segs.find(s=>s.k!=='no').a}]).find(x=>x.a>t);
     $('now').innerHTML='<span class="sm">Now · '+fmt(t)+'</span><b>Between prayers</b>'+(nx?nx.p.n+' begins '+fmt(nx.a)+', in '+mins(nx.a-t):'');}
   $('now').innerHTML+=fast(t);
+  {const a0=r.list[0].segs[0].a,b0=r.list[4].safe?r.list[4].safe[1]:r.last,pc=x=>((x-a0)/(b0-a0)*100).toFixed(2)+'%'; // day ribbon: Fajr to the end of Isha's safe window
+   $('ribbon').setAttribute('aria-label','Safe windows from '+fmt(a0)+' to '+fmt(b0));
+   $('ribbon').innerHTML='<div class="rb">'+r.list.filter(p=>p.safe).map(p=>'<i style="left:'+pc(p.safe[0])+';width:calc('+pc(p.safe[1])+' - '+pc(p.safe[0])+')"></i>').join('')+(t>=a0&&t<b0?'<span class="pin" style="left:'+pc(t)+'"></span>':'')+'</div><div class="rbx"><span>'+fmt(a0)+'</span><span>'+fmt(b0)+'</span></div>';}
   $('tiles').innerHTML=r.list.map((p,i)=>{
     const a=p.segs[0].a,b=p.segs[p.segs.length-1].b,span=b-a;
     const pin=t>=a&&t<b?'<span class="pin" style="left:'+((t-a)/span*100).toFixed(2)+'%"></span>':'';
@@ -201,8 +217,8 @@ function render(){
       '<div class="bar" role="img" aria-label="'+p.n+' time band">'+p.segs.map(s=>'<i class="'+s.k+'" style="width:'+((s.b-s.a)/span*100).toFixed(2)+'%"></i>').join('')+pin+'</div>'+
       '<ul>'+p.segs.map(s=>'<li class="'+(t>=s.a&&t<s.b?'cur':'')+'"><i class="sw '+s.k+'"></i><time>'+fmt(s.a)+' – '+fmt(s.b)+'</time><span>'+esc(s.t)+'</span></li>').join('')+'</ul></section>';
   }).join('')+
-  '<section class="tile extra"><h2>Night</h2><div>Middle of the night: <b>'+fmt(r.mid)+'</b></div><div>Last third begins: <b>'+fmt(r.last)+'</b>: the best time for tahajjud and witr</div></section>'+
-  '<section class="tile extra"><h2>Fasting</h2><div>Safe to stop eating by: <b>'+fmt(r.imsak)+'</b> '+(r.deep?'(dawn at 20°, the earliest any major method uses; Diyanet\'s imsak is '+fmt(r.p.fajr)+')':'(Diyanet\'s imsak: the sun doesn\'t get 20° below the horizon tonight)')+'</div><div>Safe to break the fast at: <b>'+fmt(r.p.maghrib)+'</b> (sunset '+fmt(r.sunset)+' plus Diyanet\'s 7 safety minutes; hastening iftar is sunnah, so no need to wait longer)</div></section>'+
+  '<section class="tile extra"><h2>Night</h2><dl class="rows"><div><dt>Middle of the night</dt><dd>'+fmt(r.mid)+'</dd></div><div><dt>Last third begins</dt><dd>'+fmt(r.last)+'</dd></div></dl><p class="note">The last third is the best time for tahajjud and witr.</p></section>'+
+  '<section class="tile extra"><h2>Fasting</h2><dl class="rows"><div><dt>Stop eating by</dt><dd>'+fmt(r.imsak)+'</dd></div><div><dt>Break the fast</dt><dd>'+fmt(r.p.maghrib)+'</dd></div></dl><p class="note">'+(r.deep?'Stop time is dawn at 20°, the earliest any major method uses; Diyanet\'s imsak is '+fmt(r.p.fajr)+'.':'The sun doesn\'t get 20° below the horizon tonight, so this is Diyanet\'s imsak.')+' Break the fast at sunset ('+fmt(r.sunset)+') plus Diyanet\'s 7 safety minutes; hastening iftar is sunnah, so no need to wait longer.</p></section>'+
 '';
   $('tiles').append(QEL); // same node put back after the re-render, so a running compass isn't rebuilt
   Q.bearing=r.qibla;Q.decl=PT.declination(loc.lat,loc.lon,0,PT.decYear(t));
